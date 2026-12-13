@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="A live weather dashboard with forecasts, air quality, and local conditions.">
+    <meta name="theme-color" content="#07152d">
+    <title>Weather Dashboard</title>
+    <link rel="preconnect" href="https://api.open-meteo.com">
+    <link rel="preconnect" href="https://geocoding-api.open-meteo.com">
+    <link rel="preconnect" href="https://air-quality-api.open-meteo.com">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <main class="page">
+        <header class="page-header">
+            <h1>Weather Dashboard</h1>
+            <span class="project-badge"><span class="status-dot"></span> API-based project</span>
+        </header>
+
+        <p id="statusMessage" class="status-message" role="status" aria-live="polite">Loading weather…</p>
+
+        <section class="dashboard" aria-label="Weather dashboard">
+            <article class="card current-card">
+                <div class="location-line">
+                    <span class="pin-icon" aria-hidden="true">⌖</span>
+                    <div>
+                        <h2 id="cityName">Loading location</h2>
+                        <p id="localTime" class="muted">Checking local time…</p>
+                    </div>
+                </div>
+
+                <div class="current-main">
+                    <div>
+                        <p id="currentTemperature" class="current-temperature">--°</p>
+                        <p id="currentCondition" class="current-condition">Getting current conditions</p>
+                        <p id="temperatureDetails" class="muted">High --° <span>·</span> Low --° <span>·</span> Feels like --°</p>
+                    </div>
+                    <span id="currentIcon" class="weather-icon current-icon" aria-hidden="true">⛅</span>
+                </div>
+
+                <div id="hourlyForecast" class="hourly-forecast" aria-label="Hourly forecast"></div>
+            </article>
+
+            <article class="card forecast-card">
+                <div class="card-heading">
+                    <h2>7-day forecast</h2>
+                    <span class="live-label"><span class="status-dot"></span> LIVE</span>
+                </div>
+                <div id="dailyForecast" class="daily-forecast"></div>
+            </article>
+
+            <section class="metric-grid" aria-label="Weather details">
+                <article class="card metric-card">
+                    <h2><span aria-hidden="true">◉</span> Humidity</h2>
+                    <div class="humidity-visual">
+                        <div id="humidityRing" class="humidity-ring"><span id="humidityValue">--%</span></div>
+                    </div>
+                    <p id="humidityNote" class="metric-note">Relative humidity</p>
+                </article>
+
+                <article class="card metric-card">
+                    <h2><span aria-hidden="true">≋</span> Wind</h2>
+                    <div class="wind-visual">
+                        <div class="wind-dial"><span id="windNeedle"></span><span class="wind-center"></span></div>
+                    </div>
+                    <p id="windValue" class="metric-value">-- km/h</p>
+                    <p id="windDirection" class="metric-note">--</p>
+                </article>
+
+                <article class="card metric-card">
+                    <h2><span aria-hidden="true">☼</span> UV index</h2>
+                    <div class="uv-reading"><span id="uvValue">--</span><span id="uvLevel">Loading</span></div>
+                    <div class="uv-track"><span id="uvProgress"></span></div>
+                    <p class="metric-note">Today's peak</p>
+                </article>
+
+                <article class="card metric-card sunrise-card">
+                    <h2><span aria-hidden="true">↗</span> Sunrise</h2>
+                    <p id="sunriseValue" class="sunrise-time">--:--</p>
+                    <div class="sun-arc" aria-hidden="true"><span></span></div>
+                    <p id="sunsetValue" class="metric-note">Sunset --:--</p>
+                </article>
+            </section>
+
+            <article class="card temperature-card">
+                <div class="card-heading">
+                    <h2>Temperature</h2>
+                    <span class="muted">Next 24 hours</span>
+                </div>
+                <div class="chart-wrap">
+                    <svg id="temperatureChart" viewBox="0 0 520 126" role="img" aria-label="Temperature forecast chart">
+                        <defs>
+                            <linearGradient id="chartFill" x1="0" x2="0" y1="0" y2="1">
+                                <stop offset="0%" stop-color="#9edcff" stop-opacity=".28"></stop>
+                                <stop offset="100%" stop-color="#9edcff" stop-opacity="0"></stop>
+                            </linearGradient>
+                        </defs>
+                        <path id="chartArea" class="chart-area"></path>
+                        <path id="chartLine" class="chart-line"></path>
+                        <circle id="chartMarker" class="chart-marker" r="5"></circle>
+                    </svg>
+                    <div id="chartLabels" class="chart-labels"></div>
+                </div>
+            </article>
+
+            <article class="card air-card">
+                <div class="card-heading">
+                    <h2>Air quality</h2>
+                    <span id="airIcon" class="air-icon" aria-hidden="true">✦</span>
+                </div>
+                <div class="air-reading"><span id="airValue">--</span><span id="airGrade">Checking</span></div>
+                <p id="airDescription" class="muted">US AQI · latest reading</p>
+                <div class="air-scale" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                <div class="scale-labels"><span>Good</span><span>Hazardous</span></div>
+            </article>
+
+            <section class="card controls-card" aria-label="Search and controls">
+                <form id="searchForm" class="search-form">
+                    <label class="sr-only" for="citySearch">Search for a city</label>
+                    <span class="search-icon" aria-hidden="true">⌕</span>
+                    <input id="citySearch" type="search" placeholder="Search city…" autocomplete="off" required>
+                    <button class="search-button" type="submit" aria-label="Search city">Search</button>
+                </form>
+                <div class="control-row">
+                    <button id="refreshButton" class="round-button" type="button" aria-label="Refresh weather" title="Refresh weather">↻</button>
+                    <button id="locationButton" class="round-button" type="button" aria-label="Use my location" title="Use my location">⌖</button>
+                    <button id="unitButton" class="unit-button" type="button" aria-label="Switch to Fahrenheit">°C <span>·</span> °F</button>
+                </div>
+            </section>
+        </section>
+        <footer class="page-footer">Weather data by <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a></footer>
+    </main>
+    <script src="script.js"></script>
+</body>
+</html>
