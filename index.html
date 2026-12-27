@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="A live weather dashboard with forecasts, air quality, and local conditions.">
-    <meta name="theme-color" content="#07152d">
+    <meta name="theme-color" content="#08282f">
     <title>Weather Dashboard</title>
     <link rel="preconnect" href="https://api.open-meteo.com">
     <link rel="preconnect" href="https://geocoding-api.open-meteo.com">
@@ -14,13 +14,35 @@
 <body>
     <main class="page">
         <header class="page-header">
-            <h1>Weather Dashboard</h1>
-            <span class="project-badge"><span class="status-dot"></span> API-based project</span>
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">☼</span>
+                <h1 id="pageTitle">Weather overview</h1>
+            </div>
+            <nav class="page-nav" aria-label="Weather pages">
+                <a href="/" data-page-link="overview">Overview</a>
+                <a href="/forecast" data-page-link="forecast">Forecast</a>
+                <a href="/air-quality" data-page-link="air-quality">Air quality</a>
+            </nav>
+            <button id="themeToggle" class="theme-toggle" type="button" aria-label="Switch to light theme" title="Switch theme">
+                <span class="theme-toggle-icon" aria-hidden="true">◐</span>
+                <span class="theme-toggle-label">Dark</span>
+            </button>
+            <span class="project-badge"><span class="status-dot"></span> LIVE WEATHER</span>
         </header>
+
+        <div class="top-search-row">
+            <form id="searchForm" class="search-form">
+                <label class="sr-only" for="citySearch">Search for a city</label>
+                <span class="search-icon" aria-hidden="true">⌕</span>
+                <input id="citySearch" type="search" placeholder="Search any city…" autocomplete="off" required>
+                <button class="search-button" type="submit" aria-label="Search city">Search</button>
+            </form>
+            <span class="search-hint">Weather, wherever you are</span>
+        </div>
 
         <p id="statusMessage" class="status-message" role="status" aria-live="polite">Loading weather…</p>
 
-        <section class="dashboard" aria-label="Weather dashboard">
+        <section id="dashboard" class="dashboard" aria-label="Weather dashboard">
             <article class="card current-card">
                 <div class="location-line">
                     <span class="pin-icon" aria-hidden="true">⌖</span>
@@ -115,13 +137,7 @@
                 <div class="scale-labels"><span>Good</span><span>Hazardous</span></div>
             </article>
 
-            <section class="card controls-card" aria-label="Search and controls">
-                <form id="searchForm" class="search-form">
-                    <label class="sr-only" for="citySearch">Search for a city</label>
-                    <span class="search-icon" aria-hidden="true">⌕</span>
-                    <input id="citySearch" type="search" placeholder="Search city…" autocomplete="off" required>
-                    <button class="search-button" type="submit" aria-label="Search city">Search</button>
-                </form>
+            <section class="card controls-card" aria-label="Weather controls">
                 <div class="control-row">
                     <button id="refreshButton" class="round-button" type="button" aria-label="Refresh weather" title="Refresh weather">↻</button>
                     <button id="locationButton" class="round-button" type="button" aria-label="Use my location" title="Use my location">⌖</button>

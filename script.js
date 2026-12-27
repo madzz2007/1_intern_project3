@@ -1,4 +1,7 @@
 const elements = {
+    dashboard: document.getElementById("dashboard"),
+    pageTitle: document.getElementById("pageTitle"),
+    pageLinks: document.querySelectorAll("[data-page-link]"),
     status: document.getElementById("statusMessage"),
     cityName: document.getElementById("cityName"),
     localTime: document.getElementById("localTime"),
@@ -32,7 +35,8 @@ const elements = {
     citySearch: document.getElementById("citySearch"),
     refreshButton: document.getElementById("refreshButton"),
     locationButton: document.getElementById("locationButton"),
-    unitButton: document.getElementById("unitButton")
+    unitButton: document.getElementById("unitButton"),
+    themeToggle: document.getElementById("themeToggle")
 };
 
 const weatherDescriptions = {
@@ -70,6 +74,47 @@ let currentLocation = { name: "London", latitude: 51.5072, longitude: -0.1276 };
 let weatherData = null;
 let airQualityData = null;
 let useFahrenheit = false;
+let weatherRequestId = 0;
+let searchRequestId = 0;
+let selectedTheme = localStorage.getItem("weather-theme") || "dark";
+
+function setTheme(theme) {
+    selectedTheme = theme;
+    document.body.dataset.theme = theme;
+    localStorage.setItem("weather-theme", theme);
+    elements.themeToggle.classList.toggle("is-light", theme === "light");
+    elements.themeToggle.querySelector(".theme-toggle-icon").textContent = theme === "light" ? "☀" : "◐";
+    elements.themeToggle.querySelector(".theme-toggle-label").textContent = theme === "light" ? "Light" : "Dark";
+    elements.themeToggle.setAttribute("aria-label", `Switch to ${theme === "light" ? "dark" : "light"} theme`);
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", theme === "light" ? "#ede7da" : "#303542");
+}
+
+elements.themeToggle.addEventListener("click", () => {
+    setTheme(selectedTheme === "dark" ? "light" : "dark");
+});
+
+setTheme(selectedTheme);
+
+const pageTitles = {
+    overview: "Weather overview",
+    forecast: "7-day forecast",
+    "air-quality": "Air quality"
+};
+const routePages = {
+    "/forecast": "forecast",
+    "/air-quality": "air-quality"
+};
+const requestedPage = routePages[window.location.pathname]
+    || new URLSearchParams(window.location.search).get("page");
+const currentPage = Object.prototype.hasOwnProperty.call(pageTitles, requestedPage) ? requestedPage : "overview";
+elements.dashboard.dataset.view = currentPage;
+elements.pageTitle.textContent = pageTitles[currentPage];
+document.title = `${pageTitles[currentPage]} · Weather`;
+elements.pageLinks.forEach(link => {
+    if (link.dataset.pageLink === currentPage) {
+        link.setAttribute("aria-current", "page");
+    }
+});
 
 function setStatus(message, isError) {
     elements.status.textContent = message;
@@ -98,8 +143,12 @@ function formatTemperature(value) {
 
 function formatTime(value, timezone, options) {
     if (!value) return "--:--";
-    const date = new Date(`${value}${value.endsWith("Z") ? "" : "Z"}`);
-    return new Intl.DateTimeFormat("en", { timeZone: timezone, ...options }).format(date);
+    const hasTimezone = /(?:Z|[+-]\d{2}:\d{2})$/i.test(value);
+    const date = new Date(hasTimezone ? value : `${value}Z`);
+    return new Intl.DateTimeFormat("en", {
+        timeZone: hasTimezone ? timezone : "UTC",
+        ...options
+    }).format(date);
 }
 
 function getCompassDirection(degrees) {
@@ -122,6 +171,31 @@ function getUvLabel(value) {
     if (value <= 7) return "High";
     if (value <= 10) return "Very high";
     return "Extreme";
+}
+
+function applyWeatherTheme(weather) {
+    const code = weather.current.weather_code;
+    let theme;
+
+    if ([95, 96, 99].includes(code)) theme = "storm";
+    else if ([71, 73, 75, 77, 85, 86].includes(code)) theme = "snow";
+    else if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(code)) theme = "rain";
+    else if ([45, 48].includes(code)) theme = "fog";
+    else if ([2, 3].includes(code)) theme = "cloudy";
+    else if (weather.current.is_day === 0) theme = "clear-night";
+    else theme = "clear-day";
+
+    document.body.dataset.weather = theme;
+    const themeColors = {
+        "clear-day": "#696456",
+        "clear-night": "#323448",
+        cloudy: "#666865",
+        rain: "#4e6268",
+        snow: "#697778",
+        fog: "#77776f",
+        storm: "#55515e"
+    };
+    document.querySelector('meta[name="theme-color"]').setAttribute("content", themeColors[theme]);
 }
 
 function getDayLabel(dateString, index) {
@@ -244,7 +318,7 @@ function renderTemperatureChart(weather) {
 }
 
 function renderAirQuality(result) {
-    if (result.status !== "fulfilled" || !Number.isFinite(result.value.current.us_aqi)) {
+    if (result.status !== "fulfilled" || !result.value.current || !Number.isFinite(result.value.current.us_aqi)) {
         elements.airValue.textContent = "--";
         elements.airGrade.textContent = "Unavailable";
         elements.airDescription.textContent = "Air-quality data is unavailable for this location.";
@@ -261,6 +335,7 @@ function renderAirQuality(result) {
 }
 
 function renderWeather(weather, airQuality) {
+    applyWeatherTheme(weather);
     renderCurrent(weather);
     renderHourly(weather);
     renderDaily(weather);
@@ -270,6 +345,7 @@ function renderWeather(weather, airQuality) {
 
 async function loadWeather(location) {
     if (location) currentLocation = location;
+    const requestId = ++weatherRequestId;
     setStatus(`Loading live weather for ${currentLocation.name}…`, false);
 
     const parameters = new URLSearchParams({
@@ -297,6 +373,7 @@ async function loadWeather(location) {
             fetchJson(forecastUrl),
             fetchJson(airUrl).then(value => ({ status: "fulfilled", value }), reason => ({ status: "rejected", reason }))
         ]);
+        if (requestId !== weatherRequestId) return;
         if (!weather.current || !weather.daily || !weather.hourly) {
             throw new Error("Weather service returned incomplete forecast data");
         }
@@ -305,15 +382,18 @@ async function loadWeather(location) {
         renderWeather(weather, airQuality);
         setStatus(`Live weather · Updated ${formatTime(weather.current.time, weather.timezone, { hour: "2-digit", minute: "2-digit" })}`, false);
     } catch (error) {
+        if (requestId !== weatherRequestId) return;
         setStatus(`Could not load weather: ${error.message}. Check your connection and try again.`, true);
     }
 }
 
 async function searchCity(name) {
+    const requestId = ++searchRequestId;
     setStatus(`Searching for ${name}…`, false);
     const query = new URLSearchParams({ name, count: "1", language: "en", format: "json" });
     try {
         const result = await fetchJson(`https://geocoding-api.open-meteo.com/v1/search?${query}`);
+        if (requestId !== searchRequestId) return;
         const place = result.results && result.results[0];
         if (!place) {
             throw new Error(`No city found for “${name}”`);
@@ -326,6 +406,7 @@ async function searchCity(name) {
             longitude: place.longitude
         });
     } catch (error) {
+        if (requestId !== searchRequestId) return;
         setStatus(error.message, true);
     }
 }

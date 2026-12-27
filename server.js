@@ -7,6 +7,8 @@ const port = 5500;
 const publicFiles = new Map([
     ["/", ["index.html", "text/html; charset=utf-8"]],
     ["/index.html", ["index.html", "text/html; charset=utf-8"]],
+    ["/forecast", ["index.html", "text/html; charset=utf-8"]],
+    ["/air-quality", ["index.html", "text/html; charset=utf-8"]],
     ["/style.css", ["style.css", "text/css; charset=utf-8"]],
     ["/script.js", ["script.js", "text/javascript; charset=utf-8"]]
 ]);
